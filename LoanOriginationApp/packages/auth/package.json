@@ -1,0 +1,22 @@
+{
+  "name": "@loan-app/auth",
+  "version": "1.0.0",
+  "description": "JWT Authentication utilities for Loan Origination Application",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./jwt": "./src/jwt.ts",
+    "./storage": "./src/storage.ts",
+    "./interceptor": "./src/interceptor.ts"
+  },
+  "scripts": {
+    "build": "echo 'Auth package uses TypeScript only'"
+  },
+  "dependencies": {
+    "@loan-app/shared": "workspace:*",
+    "@capacitor/preferences": "^6.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0"
+  }
+}

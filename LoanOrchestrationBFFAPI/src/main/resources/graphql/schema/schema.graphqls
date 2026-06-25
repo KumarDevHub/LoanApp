@@ -1,0 +1,61 @@
+scalar DateTime
+
+type Query {
+  loanTerms(tierId: String!): LoanTerms
+  loanApplication(applicationId: String!): LoanApplication
+}
+
+type Mutation {
+  submitLoanApplication(
+    tierId: String!
+    requestedAmount: Float!
+    purpose: String!
+  ): LoanApplication
+  approveLoanApplication(applicationId: String!): LoanApplication
+  rejectLoanApplication(applicationId: String!, reason: String!): LoanApplication
+}
+
+type LoanTerms {
+  tierId: String!
+  tierName: String!
+  minAmount: Float!
+  maxAmount: Float!
+  interestRate: Float!
+  termMonths: Int!
+  description: String
+  createdAt: DateTime
+}
+
+type LoanApplication {
+  applicationId: String!
+  userId: String!
+  status: String!
+  requestedAmount: Float!
+  tierType: String!
+  # metadata is a Map<String,Object> in the Java DTO — exposed via REST only.
+  # A JSON scalar would be needed here for GraphQL; omit until that is added.
+  createdAt: DateTime
+  updatedAt: DateTime
+}
+
+type User {
+  userId: String!
+  email: String!
+  name: String
+  role: String!
+}
+
+type LoginResponse {
+  accessToken: String!
+  refreshToken: String
+  expiresIn: Int!
+  tokenType: String!
+  user: User
+}
+
+type ApiResponse {
+  success: Boolean!
+  message: String!
+  errorCode: String
+  timestamp: DateTime
+}

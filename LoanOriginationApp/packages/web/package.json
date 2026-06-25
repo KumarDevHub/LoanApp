@@ -1,0 +1,36 @@
+{
+  "name": "@loan-app/web",
+  "version": "1.0.0",
+  "description": "Loan Origination Web + Mobile (Capacitor) Application",
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "preview": "nuxt preview",
+    "analyze": "nuxi analyze",
+    "lint": "eslint .",
+    "test": "vitest",
+    "test:ui": "vitest --ui"
+  },
+  "dependencies": {
+    "@loan-app/auth": "workspace:*",
+    "@loan-app/shared": "workspace:*",
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/preferences": "^6.0.0",
+    "nuxt": "^3.20.3",
+    "vue": "^3.4.0",
+    "pinia": "^2.1.0",
+    "ofetch": "^1.3.0"
+  },
+  "devDependencies": {
+    "@nuxt/devtools": "^1.0.0",
+    "@pinia/nuxt": "^0.11.3",
+    "@nuxtjs/eslint-config-typescript": "^12.0.0",
+    "@typescript-eslint/eslint-plugin": "^7.0.0",
+    "@typescript-eslint/parser": "^7.0.0",
+    "@vitest/ui": "^1.0.0",
+    "eslint": "^9.0.0",
+    "typescript": "^5.4.0",
+    "vitest": "^1.0.0"
+  }
+}

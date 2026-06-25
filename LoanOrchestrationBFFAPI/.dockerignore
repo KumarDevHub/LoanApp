@@ -1,0 +1,23 @@
+# Gradle caches and generated build artefacts
+.gradle/
+build/
+out/
+
+# IDE metadata
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# Docs & scripts not needed inside the image
+*.md
+*.sh
+
+# OS noise
+.DS_Store
+Thumbs.db

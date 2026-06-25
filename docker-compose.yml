@@ -1,0 +1,214 @@
+# Loan Origination - full local stack
+#
+# Startup order:
+#   zookeeper -> kafka -> postgres -> redis
+#   -> loan-origination-kafka (8082)
+#   -> loan-origination-api   (8081)
+#   -> bff                    (8080)
+#   -> ui                     (3000)
+#
+# Usage:
+#   docker compose up --build        # first run (builds all images)
+#   docker compose up                # subsequent runs (uses cached images)
+#   docker compose down -v           # stop and delete all data volumes
+
+services:
+
+  # ── Zookeeper ─────────────────────────────────────────────────────────────────
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.1
+    container_name: loan-zookeeper
+    restart: unless-stopped
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    volumes:
+      - zookeeper-data:/var/lib/zookeeper/data
+      - zookeeper-logs:/var/lib/zookeeper/log
+    healthcheck:
+      test: ["CMD-SHELL", "echo srvr | nc -w 1 localhost 2181 | grep -q 'Zookeeper version'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ── Kafka ─────────────────────────────────────────────────────────────────────
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: loan-kafka
+    restart: unless-stopped
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29092,EXTERNAL://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_RETENTION_MS: "86400000"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  # ── PostgreSQL ────────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: loan-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: loandb
+      POSTGRES_USER: ${POSTGRES_USER:-loanuser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-loanpass}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-loanuser} -d loandb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Redis ─────────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: loan-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server --save 20 1 --loglevel warning
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── LoanOriginationKafka (port 8082) ─────────────────────────────────────────
+  loan-origination-kafka:
+    build:
+      context: ./LoanOriginationKafka
+      dockerfile: Dockerfile
+    image: loan-origination-kafka:latest
+    container_name: loan-origination-kafka
+    restart: unless-stopped
+    ports:
+      - "8082:8082"
+    environment:
+      PORT: 8082
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      KAFKA_TOPIC_LOAN_APPLICATIONS: loan-applications
+      KAFKA_TOPIC_LOAN_APPLICATIONS_DLQ: loan-applications.DLT
+      KAFKA_CONSUMER_GROUP: loan-origination-group
+    depends_on:
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ── LoanOriginationAPI (port 8081) ───────────────────────────────────────────
+  loan-origination-api:
+    build:
+      context: ./LoanOriginationAPI
+      dockerfile: Dockerfile
+    image: loan-origination-api:latest
+    container_name: loan-origination-api
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    environment:
+      PORT: 8081
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/loandb
+      SPRING_DATASOURCE_DRIVER: org.postgresql.Driver
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-loanuser}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-loanpass}
+      H2_CONSOLE_ENABLED: "false"
+      KAFKA_SERVICE_URL: http://loan-origination-kafka:8082
+    depends_on:
+      postgres:
+        condition: service_healthy
+      loan-origination-kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ── BFF — Spring WebFlux (port 8080) ─────────────────────────────────────────
+  bff:
+    build:
+      context: ./LoanOrchestrationBFFAPI
+      dockerfile: Dockerfile
+    image: loan-bff:latest
+    container_name: loan-bff
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      JWT_SECRET: "change-me-to-a-secure-256-bit-secret-before-deploying!!"
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ""
+      CORE_LOAN_API_URL: http://loan-origination-api:8081
+      SPRING_PROFILES_ACTIVE: docker
+    depends_on:
+      redis:
+        condition: service_healthy
+      loan-origination-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ── UI — Nuxt 3 (port 3000) ──────────────────────────────────────────────────
+  ui:
+    build:
+      context: ./LoanOriginationApp
+      dockerfile: Dockerfile
+    image: loan-ui:latest
+    container_name: loan-ui
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      # Browser-side requests: use localhost (host port binding to BFF container)
+      NUXT_PUBLIC_API_BASE: http://localhost:8080/api/v1
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+    depends_on:
+      bff:
+        condition: service_healthy
+
+volumes:
+  zookeeper-data:
+    driver: local
+  zookeeper-logs:
+    driver: local
+  kafka-data:
+    driver: local
+  postgres-data:
+    driver: local
+  redis-data:
+    driver: local

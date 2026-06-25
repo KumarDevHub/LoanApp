@@ -1,0 +1,25 @@
+# Node modules — reinstalled inside the container
+node_modules/
+packages/*/node_modules/
+
+# Nuxt build artefacts — recreated during docker build
+packages/web/.nuxt/
+packages/web/.output/
+packages/*/.nuxt/
+
+# Test output
+packages/*/coverage/
+
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# IDE & OS noise
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Docs
+*.md

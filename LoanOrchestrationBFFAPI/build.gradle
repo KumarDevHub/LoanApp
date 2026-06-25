@@ -1,0 +1,74 @@
+plugins {
+    id 'java'
+    // 3.5.x is the first Spring Boot line with official Gradle 9.x support.
+    // Spring Boot 3.3.x only supported Gradle 7/8 and fails with:
+    //   'java.lang.Integer org.gradle.api.file.CopyProcessingSpec.getDirMode()'
+    id 'org.springframework.boot' version '3.5.0'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.loanorigination'
+version = '1.0.0'
+
+java {
+    sourceCompatibility = '17'
+    targetCompatibility = '17'
+}
+
+repositories {
+    mavenCentral()
+}
+
+// Spring Boot BOM manages all spring-boot-* and spring-security-* versions.
+// Only pin versions for libraries outside the BOM.
+dependencies {
+    // Spring Boot starters (versions managed by BOM)
+    implementation 'org.springframework.boot:spring-boot-starter-webflux'
+    implementation 'org.springframework.boot:spring-boot-starter-graphql'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+
+    // Security — reactive OAuth2 resource server (JWT validation) + method security
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.security:spring-security-oauth2-resource-server'
+    implementation 'org.springframework.security:spring-security-oauth2-jose'
+
+    // JJWT — used only in JwtTokenProvider for token *generation*.
+    // Spring Security's NimbusReactiveJwtDecoder handles *validation*.
+    implementation 'io.jsonwebtoken:jjwt-api:0.12.3'
+    runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.3'
+    runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.12.3'
+
+    // Redis — reactive support is bundled with the starter via Lettuce
+    implementation 'org.springframework.boot:spring-boot-starter-data-redis-reactive'
+
+    // Project Reactor (pulled transitively, declared explicitly for clarity)
+    implementation 'io.projectreactor:reactor-core'
+
+    // Lombok
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    // Jackson — databind + Java 8 time (LocalDateTime, etc.)
+    implementation 'com.fasterxml.jackson.core:jackson-databind'
+    implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
+
+    // OpenAPI / Swagger UI (WebFlux variant — webmvc-ui won't work with WebFlux)
+    implementation 'org.springdoc:springdoc-openapi-starter-webflux-ui:2.5.0'
+
+    // Dev tools (excluded from bootJar automatically)
+    developmentOnly 'org.springframework.boot:spring-boot-devtools'
+
+    // Testing
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'io.projectreactor:reactor-test'
+    testImplementation 'org.springframework.security:spring-security-test'
+    testImplementation 'org.mockito:mockito-core'
+}
+
+test {
+    useJUnitPlatform()
+}
+
+tasks.named('bootJar') {
+    mainClass = 'com.loanorigination.bff.LoanOrchestrationBFFApplication'
+}
